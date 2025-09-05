@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Receipts</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-gray-50 min-h-screen flex items-center justify-center">
+    <div class="w-full max-w-4xl p-6">
+      <header class="text-center mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">Smart Receipts</h1>
+        <p class="text-gray-500">Upload and track your receipts effortlessly</p>
+      </header>
+
+      <!-- Upload Box -->
+      <section class="bg-white shadow-lg rounded-2xl p-6 mb-8">
+        <form id="uploadForm" class="flex flex-col items-center space-y-4">
+          <input
+            type="file"
+            id="fileInput"
+            name="file"
+            class="border border-gray-300 rounded-lg p-2 w-full"
+          />
+          <button
+            type="submit"
+            class="bg-indigo-600 text-white px-6 py-2 rounded-xl shadow hover:bg-indigo-700 transition"
+          >
+            Upload Receipt
+          </button>
+        </form>
+        <div id="uploadStatus" class="mt-4 text-center text-gray-600"></div>
+      </section>
+
+      <!-- Receipts List -->
+      <section class="bg-white shadow-lg rounded-2xl p-6">
+        <h2 class="text-xl font-semibold mb-4 text-gray-800">Your Receipts</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-100 text-gray-700">
+                <th class="px-4 py-2">File Name</th>
+                <th class="px-4 py-2">Uploaded At</th>
+                <th class="px-4 py-2">Link</th>
+              </tr>
+            </thead>
+            <tbody id="receiptsTable" class="text-gray-600"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const API_BASE = "/api"; // works on Vercel (proxy to /api/upload)
+
+      // Upload handler
+      document
+        .getElementById("uploadForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fileInput = document.getElementById("fileInput");
+          const file = fileInput.files[0];
+          if (!file) {
+            alert("Please select a file.");
+            return;
+          }
+
+          const formData = new FormData();
+          formData.append("file", file);
+
+          const statusEl = document.getElementById("uploadStatus");
+          statusEl.textContent = "Uploading...";
+
+          try {
+            const res = await fetch(`${API_BASE}/upload`, {
+              method: "POST",
+              body: formData,
+            });
+            const data = await res.json();
+
+            if (data.success) {
+              statusEl.textContent = "Upload successful!";
+              loadReceipts();
+            } else {
+              statusEl.textContent = "Upload failed: " + data.error;
+            }
+          } catch (err) {
+            statusEl.textContent = "Error: " + err.message;
+          }
+        });
+
+      // Fetch receipts
+      async function loadReceipts() {
+        const table = document.getElementById("receiptsTable");
+        table.innerHTML = "<tr><td colspan='3'>Loading...</td></tr>";
+
+        try {
+          const res = await fetch(`${API_BASE}/receipts`);
+          const data = await res.json();
+
+          if (!data || data.length === 0) {
+            table.innerHTML =
+              "<tr><td colspan='3' class='text-center py-4'>No receipts found</td></tr>";
+            return;
+          }
+
+          table.innerHTML = data
+            .map(
+              (r) => `
+              <tr class="border-t">
+                <td class="px-4 py-2">${r.file_name}</td>
+                <td class="px-4 py-2">${new Date(
+                  r.uploaded_at
+                ).toLocaleString()}</td>
+                <td class="px-4 py-2">
+                  <a href="${r.file_url}" target="_blank" class="text-indigo-600 hover:underline">
+                    View
+                  </a>
+                </td>
+              </tr>`
+            )
+            .join("");
+        } catch (err) {
+          table.innerHTML =
+            "<tr><td colspan='3' class='text-red-500'>Error loading receipts</td></tr>";
+        }
+      }
+
+      loadReceipts();
+    </script>
+  </body>
+</html>
